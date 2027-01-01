@@ -50,7 +50,7 @@
   caja.appendChild(hilo);
   var form = el('form');
   var campo = el('input');
-  campo.maxLength = 600;
+  campo.maxLength = 550;
   campo.autocomplete = 'off';
   campo.placeholder = '¿Cuál es el wifi? · Wi-Fi?';
   campo.setAttribute('aria-label', 'Tu pregunta · Your question');
@@ -84,6 +84,25 @@
     campo.focus();
   });
 
+  // El modelo a veces contesta en español a quien pregunta en otro idioma: se le dice cuál es.
+  var IDIOMAS = [
+    ['Responde en español.', /[¿¡ñ]|\b(el|los|las|una|qué|que|cómo|como|cuándo|cuando|dónde|donde|cuál|cual|es|hay|puedo|tengo|hago|mi|del|por|para|gracias|hola|está|piso|basura|limpieza|clave)\b/gi],
+    ['Answer in English.', /\b(the|is|are|what|when|where|how|who|which|can|do|does|i|my|we|to|of|in|there|it|have|should|hello|hi|thanks|please|time|rubbish|trash|cleaning|password)\b/gi],
+    ['Réponds en français.', /\b(le|les|des|est|quel|quelle|quand|où|comment|je|nous|puis|peut|ma|mon|et|pour|avec|bonjour|merci|ménage|poubelle|poubelles)\b/gi],
+    ['Rispondi in italiano.', /\b(il|gli|è|qual|quando|dove|come|posso|ho|mio|mia|della|per|che|cosa|ciao|grazie|spazzatura|pulizie)\b/gi],
+    ['Antworte auf Deutsch.', /\b(der|die|das|ist|wann|wo|wie|was|ich|wir|kann|mein|meine|und|für|mit|hallo|danke|müll|passwort)\b/gi],
+    ['Responde em português.', /[ãõ]|\b(o|os|um|uma|quando|onde|como|qual|posso|eu|meu|minha|não|para|lixo|limpeza|senha|obrigado|obrigada|olá)\b/gi]
+  ];
+  function conIdioma(lista) {
+    var ultimo = lista[lista.length - 1], mejor = null, puntos = 0, empate = false;
+    IDIOMAS.forEach(function (i) {
+      var n = (ultimo.texto.match(i[1]) || []).length;
+      if (n > puntos) { mejor = i[0]; puntos = n; empate = false; } else if (n === puntos) empate = true;
+    });
+    if (!mejor || empate) return lista;
+    return lista.slice(0, -1).concat({ de: 'yo', texto: ultimo.texto + '\n\n(' + mejor + ')' });
+  }
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var texto = campo.value.trim();
@@ -99,7 +118,7 @@
     fetch(api + '/preguntar', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ piso: piso, mensajes: mensajes.slice(-9) }),
+      body: JSON.stringify({ piso: piso, mensajes: conIdioma(mensajes.slice(-9)) }),
       signal: corte.signal
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.respuesta) throw new Error(d.error);
